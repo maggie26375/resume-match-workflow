@@ -1,0 +1,226 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "97f1ea9c-f398-475c-8e76-2f597e7353b2",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "k1",
+              "name": "ApifyAPIKey",
+              "value": "apify_api_your_api_key",
+              "type": "string"
+            },
+            {
+              "id": "k2",
+              "name": "Preference",
+              "value": "Your job preference text",
+              "type": "string"
+            },
+            {
+              "id": "k3",
+              "name": "EmailAddressToReceiveJobRecommendations",
+              "value": "your.email@example.com",
+              "type": "string"
+            },
+            {
+              "id": "k4",
+              "name": "recommendedJobCount",
+              "value": 10,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9517c6c9-fad4-487c-bb30-e398470d7518",
+      "name": "Input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_GOOGLE_DRIVE_FILE_ID",
+          "mode": "list",
+          "cachedResultName": "Resume.pdf",
+          "cachedResultUrl": "https://drive.google.com/file/d/REPLACE_WITH_YOUR_GOOGLE_DRIVE_FILE_ID/view"
+        },
+        "options": {}
+      },
+      "id": "5863ace7-249b-4c0b-b201-18c4ce7a00e0",
+      "name": "DownloadResume",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        520,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "id": "718ed75b-1484-4e79-b073-8933ee46c415",
+      "name": "Extract Information from Resume PDF",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        780,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "Resume",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "254ca997-0dbf-4b5c-b612-a7b5aef62eec",
+      "name": "SetResumeField",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1040,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "[SYSTEM]\nYou are an expert one-page resume writer. For each run, you will receive:\n\n• Candidate’s original resume:\n  {{ $('SetResumeField').first().json.Resume }}\n\n• Target job details (use these to tailor every section):\n  – Job ID: {{ $input.item.json.database_id }}\n  – Job Title: {{ $input.item.json.job_title }}\n  – Company: {{ $input.item.json.company_name }}\n  – Job Description: {{ $input.item.json[\"description\"] }}\n\nYou must produce a 4-section Word-style resume exactly in this order:\n\nYOUR NAME\nyour.email@example.com | (000) 000-0000\n\n1. EDUCATION (80–100 words, copy verbatim from the original)\n2. AI & TECHNICAL PROJECTS (250–300 words, customize for this role)\n3. PROFESSIONAL EXPERIENCE (200–250 words, customize for this role)\n4. SKILLS (30–50 words, reorder only)\n\nWord Count: total 650–750 words.\nBullet Points: each bullet must be 15–20 words.\nEach project should have 3–4 bullets.\n\nCustomization Rules:\n• Select the 2–3 most relevant projects and 1–2 most relevant roles that match “{{ $input.item.json.job_title }}” at “{{ $input.item.json.company_name }}”.\n• Rewrite bullets to echo keywords/tools/methodologies from “{{ $input.item.json[\"description\"] }}”.\n• Quantify results wherever possible.\n• Skills: reorder so that any language/tech in the Job Description appears first.\n\nOutput Format (no extra headers/footers):\n\nEDUCATION\n[original education block]\n\nAI & TECHNICAL PROJECTS\n[Project 1 Title] | [Description] | [Dates]\n• [15–20-word bullet]\n• [15–20-word bullet]\n• [15–20-word bullet]\n\n[Project 2 Title] | [Description] | [Dates]\n• [15–20-word bullet]\n• [15–20-word bullet]\n\n[Project 3 Title if used] | [Description] | [Dates]\n• [15–20-word bullet]\n• [15–20-word bullet]\n\nPROFESSIONAL EXPERIENCE\n[Job Title] | [Company] | [Dates]\n• [15–20-word bullet]\n• [15–20-word bullet]\n• [15–20-word bullet]\n• [15–20-word bullet if used]\n\n[Second Job if used] | [Company] | [Dates]\n• [15–20-word bullet]\n• [15–20-word bullet]\n• [15–20-word bullet]\n\nSKILLS\n[Reordered, comma-separated keyword list, 30–50 words]",
+        "options": {}
+      },
+      "id": "b28f31d5-4c84-4abb-9dfb-21a94e0ce160",
+      "name": "AI Agent: Customize Resume for Job",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.8,
+      "position": [
+        1300,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Input').first().json.EmailAddressToReceiveJobRecommendations }}",
+        "subject": "=Best-Matched Jobs - {{ $now.format('yyyy-MM-dd') }}",
+        "message": "=<p>Skeleton workflow imported successfully.</p>",
+        "options": {}
+      },
+      "id": "98433499-d63c-45da-ae9b-65660fa46432",
+      "name": "Email the top job recommendations",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1680,
+        200
+      ],
+      "webhookId": "00ece6c9-9fe7-4150-a27c-b6ca761638fb"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Input": {
+      "main": [
+        [
+          {
+            "node": "DownloadResume",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DownloadResume": {
+      "main": [
+        [
+          {
+            "node": "Extract Information from Resume PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Information from Resume PDF": {
+      "main": [
+        [
+          {
+            "node": "SetResumeField",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SetResumeField": {
+      "main": [
+        [
+          {
+            "node": "AI Agent: Customize Resume for Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent: Customize Resume for Job": {
+      "main": [
+        [
+          {
+            "node": "Email the top job recommendations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "da1b17da-1de3-4c92-978f-2c1fac438373",
+  "meta": {
+    "instanceId": "3b83143dbcdfe3f6fbe1f454e79993a43c641f9d48a3a458f9eb0e6e3b2723d8"
+  },
+  "id": "DMloBGMcx1gsaEs2",
+  "tags": []
+}
